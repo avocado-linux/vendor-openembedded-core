@@ -38,6 +38,16 @@ def extract_licenses(filename):
 
 
 def is_work_shared_spdx(d):
+    # A kernel recipe may set S to its own unpack directory (for example
+    # S = "${UNPACKDIR}/${BP}"), but do_symlink_kernsrc moves that tree to
+    # STAGING_KERNEL_DIR and the kernel and everything built against it use
+    # it from there. Unpacking such a kernel again here would run the
+    # kernel's do_unpack[cleandirs], which names STAGING_KERNEL_DIR and
+    # STAGING_KERNEL_BUILDDIR and so empties both under recipes still
+    # building against them (kernel-devsrc, out-of-tree modules, tools that
+    # copy from the kernel tree).
+    if bb.data.inherits_class("kernel", d):
+        return True
     return "/work-shared/" in d.getVar("S")
 
 
@@ -199,6 +209,8 @@ def get_patched_src(d):
         # Copy source from work-share to spdx_workdir
         if is_work_shared_spdx(d):
             share_src = d.getVar("S")
+            if bb.data.inherits_class("kernel", d):
+                share_src = d.getVar("STAGING_KERNEL_DIR")
             d.setVar("WORKDIR", spdx_workdir)
             d.setVar("STAGING_DIR_NATIVE", spdx_sysroot_native)
             # Copy source to ${SPDXWORK}, same basename dir of ${S};
